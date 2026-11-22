@@ -1,32 +1,14 @@
 [
  {
-  "title": "Fed Chairman Warsh Speaks",
+  "title": "Core PCE Price Index m/m",
   "country": "USD",
-  "date": "2026-11-16T12:00:00-05:00",
+  "date": "2026-11-25T08:30:00-05:00",
   "impact": "High"
  },
  {
-  "title": "Core Retail Sales m/m",
+  "title": "Prelim GDP q/q",
   "country": "USD",
-  "date": "2026-11-17T08:30:00-05:00",
+  "date": "2026-11-25T08:30:00-05:00",
   "impact": "High"
- },
- {
-  "title": "Retail Sales m/m",
-  "country": "USD",
-  "date": "2026-11-17T08:30:00-05:00",
-  "impact": "High"
- },
- {
-  "title": "FOMC Meeting Minutes",
-  "country": "USD",
-  "date": "2026-11-18T14:00:00-05:00",
-  "impact": "High"
- },
- {
-  "title": "Philly Fed Manufacturing Index",
-  "country": "USD",
-  "date": "2026-11-19T08:30:00-05:00",
-  "impact": "Medium"
  }
 ]
