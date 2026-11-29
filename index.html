@@ -225,7 +225,7 @@ nav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(
 <section id="v-grafik" class="view" hidden>
   <h1><span class="g" data-t="ch_h"></span></h1>
   <p class="lead" data-t="ch_lead"></p>
-  <div class="seg" role="group" id="chsel"><button type="button" data-c="turtle">XAUUSD</button><button type="button" data-c="nas">NAS100</button><button type="button" data-c="eth">ETHUSD</button></div>
+  <div class="seg" role="group" id="chsel"><button type="button" data-c="turtle">XAUUSD H1</button><button type="button" data-c="turtle4">XAUUSD H4</button><button type="button" data-c="nas">NAS100</button></div>
   <div class="card tvbox"><div id="tv"></div></div>
   <h2 data-t="ch_lv"></h2>
   <div class="card gold">
@@ -244,7 +244,7 @@ nav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(
   <form class="card" id="jform" autocomplete="off">
     <div class="form">
       <label><span data-t="jr_mkt"></span><select id="jsym"><option>XAUUSD</option><option>NAS100</option><option>ETHUSD</option></select></label>
-      <label><span data-t="jr_src"></span><select id="jsrc"><option value="Turtle">Turtle H1</option><option value="NAS">NAS Donchian</option><option value="ETH">ETH Donchian</option><option value="own" data-t="jr_own"></option></select></label>
+      <label><span data-t="jr_src"></span><select id="jsrc"><option value="Turtle">Turtle H1</option><option value="Turtle4">Turtle H4</option><option value="NAS">NAS Donchian</option><option value="own" data-t="jr_own"></option></select></label>
       <label class="full"><span data-t="sg_dir"></span><div class="seg" role="group" id="jdir"><button type="button" data-d="1" aria-pressed="true">BUY</button><button type="button" data-d="-1" aria-pressed="false">SELL</button></div></label>
       <label><span data-t="sg_entry"></span><input id="jent" type="number" inputmode="decimal" step="any" required></label>
       <label><span>SL</span><input id="jsl" type="number" inputmode="decimal" step="any" required></label>
@@ -301,9 +301,10 @@ nav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(
     <table>
       <thead><tr><th data-t="bt_c1"></th><th class="n" data-t="bt_c2"></th><th class="n" data-t="bt_c3"></th><th class="n">PF</th><th class="n" data-t="bt_c4"></th><th class="n" data-t="bt_c5"></th><th class="n" data-t="bt_c6"></th><th data-t="bt_c7"></th></tr></thead>
       <tbody>
-        <tr><td>ETH Donchian-55 H1</td><td class="n">399</td><td class="n">30%</td><td class="n">1.56</td><td class="n buy">+149.9R</td><td class="n buy">+83.7R</td><td class="n">19.9R</td><td class="buy" data-t="bt_on"></td></tr>
-        <tr><td>NAS Donchian-20 M30</td><td class="n">2052</td><td class="n">32%</td><td class="n">1.08</td><td class="n buy">+96.5R</td><td class="n buy">+58.2R</td><td class="n">39.3R</td><td class="buy" data-t="bt_on"></td></tr>
-        <tr><td>XAU Turtle H1 (TP 4R)</td><td class="n">1865</td><td class="n">32%</td><td class="n">1.04</td><td class="n buy">+43.6R</td><td class="n buy">+77.3R</td><td class="n">49.9R</td><td class="buy" data-t="bt_on"></td></tr>
+        <tr><td>XAU Turtle H1 (15/28)</td><td class="n">889</td><td class="n">37%</td><td class="n">1.26</td><td class="n buy">+129.8R</td><td class="n buy">+118.2R</td><td class="n">33.6R</td><td class="buy" data-t="bt_on"></td></tr>
+        <tr><td>XAU Turtle H4 (29/14)</td><td class="n">469</td><td class="n">38%</td><td class="n">1.41</td><td class="n buy">+110.1R</td><td class="n buy">+76.2R</td><td class="n">16.8R</td><td class="buy" data-t="bt_on"></td></tr>
+        <tr><td>NAS Donchian-20 M30</td><td class="n">2124</td><td class="n">35%</td><td class="n">1.14</td><td class="n buy">+177.7R</td><td class="n buy">+63.2R</td><td class="n">25.6R</td><td class="buy" data-t="bt_on"></td></tr>
+        <tr class="offrow"><td>ETH Donchian-55 H1</td><td class="n">399</td><td class="n">30%</td><td class="n">1.56</td><td class="n">+149.9R</td><td class="n">+83.7R</td><td class="n">19.9R</td><td data-t="bt_off"></td></tr>
         <tr class="offrow"><td>XAU NY Pullback M15</td><td class="n">469</td><td class="n">52%</td><td class="n">0.87</td><td class="n sell">−26.2R</td><td class="n">+20.7R</td><td class="n">56R</td><td data-t="bt_off"></td></tr>
         <tr class="offrow"><td>XAU QISQA M15</td><td class="n">809</td><td class="n">45%</td><td class="n">0.77</td><td class="n sell">−105.2R</td><td class="n">−2.8R</td><td class="n">129R</td><td data-t="bt_off"></td></tr>
       </tbody>
@@ -320,9 +321,9 @@ nav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(
   <h1><span class="g" data-t="st_h"></span></h1>
   <p class="lead" data-t="st_lead"></p>
   <div class="stack">
-    <div class="card strat"><span class="tier">ETHUSD · H1 · 0.5%</span><h3>Donchian-55 + trend</h3><ul data-t="st_eth"></ul></div>
+    <div class="card strat"><span class="tier">XAUUSD · H1 · 0.5%</span><h3>Turtle 15/28 (robot v1.14)</h3><ul data-t="st_turtle"></ul></div>
+    <div class="card strat"><span class="tier">XAUUSD · H4 · 0.5%</span><h3>Turtle 29/14 (robot v1.14)</h3><ul data-t="st_turtle4"></ul></div>
     <div class="card strat"><span class="tier">NAS100 · M30 · 0.5%</span><h3>Donchian-20 + trend</h3><ul data-t="st_nas"></ul></div>
-    <div class="card strat"><span class="tier">XAUUSD · H1 · 0.5%</span><h3>Turtle 20/10</h3><ul data-t="st_turtle"></ul></div>
     <div class="card strat"><span class="tier offt" data-t="st_offh"></span><ul data-t="st_off"></ul></div>
     <div class="card strat"><b data-t="st_rules_h"></b><ul data-t="st_rules"></ul></div>
   </div>

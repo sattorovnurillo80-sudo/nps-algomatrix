@@ -160,17 +160,17 @@ function renderMarkets(){
 let LIVE = null, loading = false, lastErr = null;
 async function getLive(){
   const N = window.NPS;
-  const xh = N.closedOnly(await N.fetchPages("XAUUSD", "1HOUR", 2), H);
+  const xh = N.closedOnly(await N.fetchPages("XAUUSD", "1HOUR", 3), H);
   const nh = await N.fetchPages("NAS100", "1HOUR", 3), nm = N.closedOnly(await N.fetchPages("NAS100", "30MIN", 2), 1800000);
-  const eh = N.closedOnly(await N.fetchPages("ETHUSD", "1HOUR", 3), H);
   const chan = (b, n) => { const s = b.slice(-n); return {hi: Math.max(...s.map(x => x.h)), lo: Math.min(...s.map(x => x.l))}; };
   const trendNow = (map, tt) => map.get(N.tday(tt)) || 0;
-  const nmap = N.d1TrendMap(nh), emap = N.d1TrendMap(eh);
-  const mk = (id, sym, name, tf, bars, trades, nIn, nOut, trend) => ({id, sym, name, tf, bars, trades, last: bars[bars.length - 1], ch: chan(bars, nIn), xch: chan(bars, nOut), nIn, xn: nOut, trend});
+  const nmap = N.d1TrendMap(nh);
+  const mk = (id, sym, name, tf, bars, trades, nIn, nOut, trend, extra) => Object.assign({id, sym, name, tf, bars, trades, last: bars[bars.length - 1], ch: chan(bars, nIn), xch: chan(bars, nOut), nIn, xn: nOut, trend}, extra || {});
+  const g1 = N.goldH1(xh), g4 = N.goldH4(xh);       // v62: robot v1.14 qoidalari
   return [
-    mk("eth", "ETHUSD", "Donchian-55 + trend", "H1", eh, N.donchianScan("ETHUSD", eh, emap, 55), 55, 27, trendNow(emap, eh[eh.length - 1].t)),
-    mk("nas", "NAS100", "Donchian-20 + trend", "M30", nm, N.donchianScan("NAS100", nm, nmap, 20), 20, 10, trendNow(nmap, nm[nm.length - 1].t)),
-    mk("turtle", "XAUUSD", "Turtle", "H1", xh, N.turtleScan(xh, {tpR: 4}), 20, 10, 0)
+    mk("turtle", "XAUUSD", "Turtle H1", "H1", xh, g1.trades, g1.n, Math.floor(g1.n / 2), g1.trend, {vol: g1.vol, sess: true}),
+    mk("turtle4", "XAUUSD", "Turtle H4", "H4", g4.bars, g4.trades, g4.n, Math.floor(g4.n / 2), 0, {nofilter: true}),
+    mk("nas", "NAS100", "Donchian-20 + trend", "M30", nm, N.donchianScan("NAS100", nm, nmap, 20, {m: 20, trS: 2, trK: 2}), 20, 20, trendNow(nmap, nm[nm.length - 1].t))
   ];
 }
 async function refresh(){
@@ -183,7 +183,7 @@ async function refresh(){
 }
 const side = d => d === 1 ? '<span class="buy">BUY</span>' : '<span class="sell">SELL</span>';
 const rTxt = r => `<span class="${r >= 0 ? "buy" : "sell"}">${r >= 0 ? "+" : ""}${r.toFixed(2)}R</span>`;
-const tfMs = tf => tf === "H1" ? H : tf === "M30" ? 1800000 : 900000;
+const tfMs = tf => tf === "H4" ? 4 * H : tf === "H1" ? H : tf === "M30" ? 1800000 : 900000;
 
 function card(S){
   const tr = S.trades, cur = tr.length ? tr[tr.length - 1] : null, sym = S.sym;
@@ -195,7 +195,7 @@ function card(S){
     const fl = (S.last.c - cur.entry) * cur.dir / cur.R;
     pill = `<span class="pill ${cur.dir === 1 ? "on" : "danger"}">${t("sg_open")} ${cur.dir === 1 ? "BUY" : "SELL"}</span>`;
     body = `<div class="kv"><span>${t("sg_entry")}</span><b>${px(sym, cur.entry)}</b>
-      <span>SL</span><b>${px(sym, cur.sl)} <small class="mute">(${fmt(cur.R, 1)} p)</small></b>
+      <span>SL${cur.trailOn ? " · " + t("sg_trail") : ""}</span><b>${px(sym, cur.sl)} <small class="mute">(1R = ${fmt(cur.R, 1)} p)</small></b>
       ${cur.tp ? `<span>TP</span><b>${px(sym, cur.tp)}</b>` : ""}
       ${cur.exitLevel != null ? `<span>${t("sg_exitlv", {n: S.xn})}</span><b>${px(sym, cur.exitLevel)}</b>` : ""}
       <span>${t("sg_now")}</span><b>${px(sym, S.last.c)} · ${rTxt(fl)}</b></div>
@@ -206,13 +206,16 @@ function card(S){
     const R = Math.abs(cur.ref - cur.sl);
     body = `<div class="kv"><span>${t("sg_dir")}</span><b>${side(cur.dir)}</b><span>${t("sg_ref")}</span><b>${px(sym, cur.ref)}</b>
       <span>SL</span><b>${px(sym, cur.sl)} <small class="mute">(${fmt(R, 1)} p)</small></b></div><small class="mute">${t("sg_pend")}</small>`;
-    acts = btns(R, cur.dir, cur.ref, cur.sl, S.id === "turtle" ? cur.ref + cur.dir * 4 * R : null);
+    acts = btns(R, cur.dir, cur.ref, cur.sl, null);
   } else {
     pill = `<span class="pill off">${t("sg_wait")}</span>`;
-    const okB = S.trend !== -1 || S.id === "turtle", okS = S.trend !== 1 || S.id === "turtle", lines = [];
+    const okB = S.trend !== -1 || S.nofilter, okS = S.trend !== 1 || S.nofilter, lines = [];
     if(okB) lines.push(t("sg_buy", {p: `<b>${px(sym, S.ch.hi)}</b>`}));
     if(okS) lines.push(t("sg_sell", {p: `<b>${px(sym, S.ch.lo)}</b>`}));
-    if(S.id !== "turtle") lines.push(t("sg_trend", {d: S.trend === 1 ? '<span class="buy">' + t("up") + "</span>" : S.trend === -1 ? '<span class="sell">' + t("down") + "</span>" : t("flat")}));
+    if(S.vol != null && isFinite(S.vol)) lines.push(t("sg_vol", {v: S.vol.toFixed(2), n: S.nIn, m: S.xn}));
+    if(S.sess) lines.push(t("sg_sess"));
+    if(S.nofilter) lines.push(t("sg_nofilt"));
+    if(!S.nofilter) lines.push(t("sg_trend", {d: S.trend === 1 ? '<span class="buy">' + t("up") + "</span>" : S.trend === -1 ? '<span class="sell">' + t("down") + "</span>" : t("flat")}));
     body = `<div class="lv">${lines.join("<br>")}</div><small class="num mute">${t("sg_now")}: ${px(sym, S.last.c)}</small>`;
   }
   return `<div class="card gold scard"><div class="hd">${title}${pill}</div>${body}${acts}</div>`;
@@ -222,7 +225,7 @@ function wireCardButtons(root){
     const [sym, sl] = b.dataset.lot.split("|"); $("sym").value = sym; $("slp").value = sl; calc(); location.hash = "#lot"; });
   root.querySelectorAll("[data-took]").forEach(b => b.onclick = () => {
     const [id, sym, dir, ent, sl, tp] = b.dataset.took.split("|");
-    $("jsym").value = sym; $("jsrc").value = {turtle: "Turtle", nas: "NAS", eth: "ETH"}[id];
+    $("jsym").value = sym; $("jsrc").value = {turtle: "Turtle", turtle4: "Turtle4", nas: "NAS"}[id];
     setDir(+dir); $("jent").value = (+ent).toFixed(DIG[sym]); $("jsl").value = (+sl).toFixed(DIG[sym]); $("jtp").value = tp ? (+tp).toFixed(DIG[sym]) : "";
     location.hash = "#jurnal"; setTimeout(() => $("jform").scrollIntoView({behavior: "smooth"}), 50); });
 }
@@ -237,7 +240,7 @@ function renderSignals(){
   const sumR = closed.reduce((a, x) => a + x.rr, 0), wins = closed.filter(x => x.rr > 0).length;
   $("tot").innerHTML = `<div><small>${t("sg_closed")}</small><b>${closed.length}</b></div><div><small>${t("sg_win")}</small><b>${wins} / ${closed.length}</b></div>
     <div><small>${t("sg_tot")}</small><b class="${sumR >= 0 ? "buy" : "sell"}">${sumR >= 0 ? "+" : ""}${sumR.toFixed(2)}R</b></div>`;
-  const res = r => ({SL: "r_sl", TP: "r_tp", CHIQISH: "r_exit", VAQT: "r_time"})[r] || "r_exit";
+  const res = r => ({SL: "r_sl", TP: "r_tp", CHIQISH: "r_exit", VAQT: "r_time", TRAIL: "r_trail"})[r] || "r_exit";
   $("siglist").innerHTML = closed.slice(0, 15).map(x =>
     `<div class="sig"><span class="t">${side(x.dir)} ${x.S.sym} <small>· ${x.S.name} ${x.S.tf}</small></span><span class="r">${rTxt(x.rr)}</span>
      <small class="num">${tkStr(x.sigT)} · ${t("sg_entry")} ${px(x.S.sym, x.entry)} → ${px(x.S.sym, x.exit)} · ${t(res(x.result))}</small></div>`).join("")
@@ -245,10 +248,10 @@ function renderSignals(){
 }
 
 /* ---- grafik darajalari (SVG shamlar) ---- */
-let chSel = load("chart") || "turtle";
+let chSel = load("chart") || "turtle"; if(!["turtle", "turtle4", "nas"].includes(chSel)) chSel = "turtle";
 document.querySelectorAll("#chsel button").forEach(b => b.onclick = () => { chSel = b.dataset.c; store("chart", chSel); renderChart(); tvShow(true); });
 /* TradingView jonli grafigi (taymfreymlar, chizish asboblari bilan) */
-const TV = {turtle: ["VANTAGE:XAUUSD", "60"], nas: ["VANTAGE:NAS100", "30"], eth: ["VANTAGE:ETHUSD", "60"]};
+const TV = {turtle: ["VANTAGE:XAUUSD", "60"], turtle4: ["VANTAGE:XAUUSD", "240"], nas: ["VANTAGE:NAS100", "30"]};
 let tvKey = null, tvLoading = false;
 function tvShow(force){
   if($("v-grafik").hidden) return;
@@ -330,7 +333,7 @@ function alertInline(msg){
   let w = $("jform").querySelector(".warn"); if(!w){ w = document.createElement("p"); w.className = "warn"; $("jform").appendChild(w); }
   w.textContent = msg; setTimeout(() => w.remove(), 5000);
 }
-const srcName = s => ({Turtle: "Turtle H1", NAS: "NAS Donchian", ETH: "ETH Donchian", own: t("jr_own")})[s] || s;
+const srcName = s => ({Turtle: "Turtle H1", Turtle4: "Turtle H4", NAS: "NAS Donchian", ETH: "ETH Donchian", own: t("jr_own")})[s] || s;
 const money = (v, cent) => (v >= 0 ? "+" : "−") + "$" + fmt(Math.abs(v));
 function renderJournal(){
   if(!$("jlist")) return;
@@ -361,7 +364,7 @@ $("jcsv").onclick = () => {
 
 /* ---- backtest: yillar jadvali ---- */
 const YEARS = [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
-const YR = {"ETH": [null, 32.3, 1.4, -1.5, 11.2, 30.8, -9.4, 23.2, 25.0, 37.2], "NAS": [-17.2, 28.3, -16.0, 20.4, -10.7, 21.5, 18.0, 31.8, -7.5, 24.7], "XAU Turtle": [12.8, -24.8, -14.8, 26.5, -32.8, 16.2, 11.8, -1.4, 24.0, 38.2]};
+const YR = {"XAU H1": [12.5, -13.7, 5.5, 8.8, 8.3, 5.6, -12.7, 19.1, 38.4, 52.3], "XAU H4": [21.0, -14.1, 1.6, 7.9, -1.7, 5.7, 7.8, 9.4, 24.1, 40.6], "NAS": [-7.2, 32.8, 4.2, 23.6, -3.8, 70.2, 2.5, 36.3, -1.0, 20.2]};
 function renderYears(){
   const c = v => v == null ? `<td class="n mute">—</td>` : `<td class="n ${v >= 0 ? "buy" : "sell"}">${v > 0 ? "+" : ""}${v.toFixed(1)}</td>`;
   $("ytab").innerHTML = `<thead><tr><th></th>${Object.keys(YR).map(k => `<th class="n">${k}</th>`).join("")}</tr></thead><tbody>` +
@@ -403,9 +406,7 @@ function renderCrypto(){
     <div class="chg"><div><small>${t("kr_24")}</small><b>${pTxt(c.c24)}</b></div><div><small>${t("kr_7")}</small><b>${pTxt(c.c7)}</b></div><div><small>${t("kr_30")}</small><b>${pTxt(c.c30)}</b></div></div>
     <div class="hl"><span>${t("kr_hi")}: <b>$${px(c.sym, c.hi)}</b></span><span>${t("kr_lo")}: <b>$${px(c.sym, c.lo)}</b></span></div>
     <div><small class="mute">${t("kr_30d")}</small>${spark(c.cl)}</div></div>`).join("");
-  const eth = LIVE && LIVE.find(x => x.id === "eth");
-  $("kstrat").innerHTML = eth ? card(eth).replace('<div class="card gold scard">', '<div class="scard">') : `<small class="mute">${t("kr_wait")}</small>`;
-  wireCardButtons($("kstrat"));
+  $("kstrat").innerHTML = `<small class="mute">${t("kr_off")}</small>`;
 }
 $("krefresh").onclick = loadCrypto;
 

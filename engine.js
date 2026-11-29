@@ -1,4 +1,4 @@
-/* NPS AlgoMatrix — mustaqil dvigatel (1-qism).
+/* NPS AlgoMatrix — mustaqil dvigatel (v62, 2026-11-30: robot v1.14 va bot qoidalariga moslandi).
    Narxlar: Dukascopy (bepul, JSONP). Strategiyalar botdagi Python kodi bilan bir xil qoidalarda.
    Strategiyalar: XAUUSD Turtle H1, NAS100 Donchian M30, ETHUSD Donchian H1, XAUUSD QISQA M15 (hammasi Python bilan bir xil natija berishi tekshirilgan). */
 (function (W) {
@@ -114,17 +114,17 @@
   const fmtNY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
   const tday = t => fmtNY.format(new Date(t - 17 * 3600000));      // savdo kuni 17:00 NY da almashadi
   const emaArr = (x, n) => { const k = 2 / (n + 1); const o = []; x.forEach((v, i) => o.push(i ? o[i - 1] + k * (v - o[i - 1]) : v)); return o; };
-  function d1TrendMap(h1) {                      // kun -> oldingi kun yopilishi vs kunlik EMA20
+  function d1TrendMap(h1, n) {                   // kun -> oldingi kun yopilishi vs kunlik EMA(n), standart 20
     const days = [], close = new Map();
     h1.forEach(b => { const k = tday(b.t); if (!close.has(k)) days.push(k); close.set(k, b.c); });
-    const c = days.map(k => close.get(k)), e = emaArr(c, 20), tr = new Map();
+    const c = days.map(k => close.get(k)), e = emaArr(c, n || 20), tr = new Map();
     days.forEach((k, i) => tr.set(k, i ? Math.sign(c[i - 1] - e[i - 1]) : 0));
     return tr;
   }
   function atrEwm(h, n) { const o = []; h.forEach((b, i) => { const pc = i ? h[i - 1].c : b.c; const tr = Math.max(b.h - b.l, Math.abs(b.h - pc), Math.abs(b.l - pc)); o.push(i ? o[i - 1] + (tr - o[i - 1]) / n : tr); }); return o; }
   function donchianScan(sym, bars, trendMap, n, opt) {
-    opt = Object.assign({ tpR: null }, opt || {});
-    const sp = SPREAD[sym], N = bars.length, m = Math.floor(n / 2);
+    opt = Object.assign({ tpR: null, m: null, trS: null, trK: 2 }, opt || {});
+    const sp = SPREAD[sym], N = bars.length, m = opt.m || Math.floor(n / 2);
     const A = atrEwm(bars, 14), hi = bars.map(b => b.h), lo = bars.map(b => b.l), cl = bars.map(b => b.c), op = bars.map(b => b.o);
     const mx = (a, i, k) => Math.max(...a.slice(i - k, i)), mn = (a, i, k) => Math.min(...a.slice(i - k, i));
     const trades = []; let i = n + 1;
@@ -140,25 +140,101 @@
       const e = i + 1, ent = op[e] + (d === 1 ? sp * 1.2 : 0), R = d === 1 ? ent - s : s - ent - sp;
       if (!(R > Math.max(0.25 * A[i], 4 * sp))) { i++; continue; }
       const tp = opt.tpR ? ent + d * opt.tpR * R : null;
-      Object.assign(tr, { entry: ent, R, tp, status: "open" });
-      let ex = null;
+      Object.assign(tr, { entry: ent, R, tp, status: "open", sl0: s });
+      let ex = null, sl = s, ext = ent, trail = false;
       for (let k = e; k < N; k++) {
         if (k > e) { const j = k - 1; if (d === 1 ? cl[j] < mn(lo, j, m) : cl[j] > mx(hi, j, m)) { ex = [k, d === 1 ? op[k] : op[k] + sp, "CHIQISH"]; break; } }
-        if (d === 1 ? lo[k] <= s : hi[k] + sp >= s) { ex = [k, d === 1 ? Math.min(op[k], s) : Math.max(op[k] + sp, s), "SL"]; break; }
+        if (d === 1 ? lo[k] <= sl : hi[k] + sp >= sl) { ex = [k, d === 1 ? Math.min(op[k], sl) : Math.max(op[k] + sp, sl), trail ? "TRAIL" : "SL"]; break; }
         if (tp !== null && (d === 1 ? hi[k] >= tp : lo[k] + sp <= tp)) { ex = [k, tp, "TP"]; break; }
+        if (opt.trS) {                           // ergashuvchi stop: +trS*R dan keyin SL = eng chekka - trK*ATR
+          ext = d === 1 ? Math.max(ext, hi[k]) : Math.min(ext, lo[k]);
+          if ((ext - ent) * d >= opt.trS * R) { const ns = ext - d * opt.trK * A[k]; const nsl = d === 1 ? Math.max(sl, ns) : Math.min(sl, ns); if (nsl !== sl) { sl = nsl; trail = true; } }
+        }
       }
       if (ex) { const [k, px, why] = ex; Object.assign(tr, { status: "closed", exit: px, result: why, rr: (px - ent) * d / R }); trades.push(tr); i = k + 1; }
-      else { tr.exitLevel = d === 1 ? mn(lo, N, m) : mx(hi, N, m); trades.push(tr); break; }
+      else { Object.assign(tr, { sl, trailOn: trail }); tr.exitLevel = d === 1 ? mn(lo, N, m) : mx(hi, N, m); trades.push(tr); break; }
     }
     return trades;
   }
   async function nasDonchian() {
     const h1 = await fetchPages("NAS100", "1HOUR", 3), m30 = closedOnly(await fetchPages("NAS100", "30MIN", 2), 1800000);
-    return donchianScan("NAS100", m30, d1TrendMap(h1), 20);
+    return donchianScan("NAS100", m30, d1TrendMap(h1), 20, { m: 20, trS: 2, trK: 2 });
   }
   async function ethDonchian() {
     const h1 = closedOnly(await fetchPages("ETHUSD", "1HOUR", 3), H1);
     return donchianScan("ETHUSD", h1, d1TrendMap(h1), 55);
+  }
+
+  // ---- ROBOT v1.14 Turtle: seans, kunlik EMA50 trend, SL<=30, TP yo'q, +2R dan ergashuvchi stop (2xATR) ----
+  const tkHour = t => new Date(t + 5 * H1).getUTCHours();
+  function robotTurtle(h, opt) {
+    opt = Object.assign({ n: 20, nFn: null, slAtr: 2, maxSL: 30, trS: 2, trK: 2, sess: null, trend: null, spread: SPREAD.XAUUSD, tf: H1 }, opt || {});
+    const N = h.length, sp = opt.spread, A = atrEwm(h, 14);
+    const hi = h.map(b => b.h), lo = h.map(b => b.l), cl = h.map(b => b.c), op = h.map(b => b.o);
+    const mx = (i, k) => Math.max(...hi.slice(i - k, i)), mn = (i, k) => Math.min(...lo.slice(i - k, i));
+    const nAt = i => opt.nFn ? opt.nFn(i) : opt.n;
+    const trades = [], skipped = []; let pos = null;
+    const close = (k, px, why) => { Object.assign(pos, { status: "closed", exitT: h[k].t, exit: px, result: why, rr: (px - pos.entry) * pos.dir / pos.R }); pos = null; };
+    for (let i = 60; i < N; i++) {
+      if (pos && i >= pos.e) {
+        const d = pos.dir;
+        if (d === 1 && lo[i] <= pos.sl) close(i, Math.min(pos.sl, op[i]), pos.trailOn ? "TRAIL" : "SL");
+        else if (d === -1 && hi[i] + sp >= pos.sl) close(i, Math.max(pos.sl, op[i] + sp), pos.trailOn ? "TRAIL" : "SL");
+        else {
+          pos.ext = d === 1 ? Math.max(pos.ext, hi[i]) : Math.min(pos.ext, lo[i]);
+          if ((pos.ext - pos.entry) * d >= opt.trS * pos.R) { const ns = pos.ext - d * opt.trK * A[i]; const nsl = d === 1 ? Math.max(pos.sl, ns) : Math.min(pos.sl, ns); if (nsl !== pos.sl) { pos.sl = nsl; pos.trailOn = true; } }
+          const m = Math.floor(nAt(i) / 2);
+          if ((d === 1 && cl[i] < mn(i, m)) || (d === -1 && cl[i] > mx(i, m))) { if (i + 1 < N) close(i + 1, d === 1 ? op[i + 1] : op[i + 1] + sp, "CHIQISH"); else pos.exitNext = true; }
+        }
+        if (pos) continue;
+      }
+      if (pos) continue;
+      const n = nAt(i);
+      if (i < n + 1 || nyWeekday(h[i].t) >= 5) continue;
+      const d = cl[i] > mx(i, n) ? 1 : cl[i] < mn(i, n) ? -1 : 0;
+      if (!d) continue;
+      let why = "";
+      if (opt.sess) { const hr = tkHour(h[i].t + opt.tf); if (!(hr >= opt.sess[0] && hr < opt.sess[1])) why = "sess"; }
+      if (!why && opt.trend && (opt.trend.get(tday(h[i].t)) || 0) !== d) why = "trend";
+      if (why) { skipped.push({ dir: d, t: h[i].t + opt.tf, why }); continue; }
+      let dist = opt.slAtr * A[i]; if (opt.maxSL) dist = Math.min(dist, opt.maxSL);
+      const sl = cl[i] - d * dist, tr = { dir: d, sigT: h[i].t + opt.tf, ref: cl[i], sl, atr: A[i] };
+      if (i + 1 >= N) { tr.status = "pending"; trades.push(tr); break; }
+      const ent = op[i + 1] + (d === 1 ? sp * 1.2 : 0), R = d === 1 ? ent - sl : sl - ent - sp;
+      if (!(R > 0)) continue;
+      Object.assign(tr, { entry: ent, entryT: h[i + 1].t, R, tp: null, status: "open", sl0: sl, e: i + 1, ext: ent });
+      trades.push(tr); pos = tr;
+    }
+    if (pos) { const m = Math.floor(nAt(N - 1) / 2); pos.exitLevel = pos.dir === 1 ? mn(N, m) : mx(N, m); }
+    return { trades, skipped, A };
+  }
+  // oltin tebranishi: 20 kunlik (480 H1 sham) o'rtacha ATR % - robot v1.14 bilan bir xil
+  function volArr(h, A) {
+    const out = new Array(h.length).fill(NaN); let s = 0;
+    for (let i = 0; i < h.length; i++) { s += 100 * A[i] / h[i].c; if (i >= 480) s -= 100 * A[i - 480] / h[i - 480].c; if (i >= 540) out[i] = s / 480; }
+    return out;
+  }
+  const VOL_TH = 0.35, N_HI = 15, N_LO = 28, N_H4 = 29;
+  function goldH1(xh) {
+    const V = volArr(xh, atrEwm(xh, 14)), nFn = i => isNaN(V[i]) ? N_LO : (V[i] > VOL_TH ? N_HI : N_LO);
+    const r = robotTurtle(xh, { nFn, sess: [10, 23], trend: d1TrendMap(xh, 50) });
+    const last = xh.length - 1;
+    return { trades: r.trades, skipped: r.skipped, n: nFn(last), vol: V[last], trend: d1TrendMap(xh, 50).get(tday(xh[last].t + H1)) || 0 };
+  }
+  // H1 dan H4: MT5 server vaqti (NY + 7 soat) bo'yicha
+  const fmtNYfull = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
+  const nyOff = t => { const p = fmtNYfull.formatToParts(new Date(t)); const g = k => +p.find(x => x.type === k).value; return Math.round((Date.UTC(g("year"), g("month") - 1, g("day"), g("hour")) - Math.floor(t / H1) * H1) / H1); };
+  function toH4(h1, now) {
+    const out = []; let cur = null, key = null;
+    h1.forEach(b => { const off = (nyOff(b.t) + 7) * H1, k = Math.floor((b.t + off) / (4 * H1));
+      if (k !== key) { if (cur) out.push(cur); key = k; cur = { t: k * 4 * H1 - off, o: b.o, h: b.h, l: b.l, c: b.c }; }
+      else { cur.h = Math.max(cur.h, b.h); cur.l = Math.min(cur.l, b.l); cur.c = b.c; } });
+    if (cur && cur.t + 4 * H1 <= (now || Date.now())) out.push(cur);     // faqat yopilgan H4 sham
+    return out;
+  }
+  function goldH4(xh) {
+    const h4 = toH4(xh), r = robotTurtle(h4, { n: N_H4, tf: 4 * H1 });
+    return { bars: h4, trades: r.trades, n: N_H4 };
   }
 
   // ---- QISQA: XAUUSD M15 kechagi max/min yorilishi (PDBREAK1), TP 1R, kuniga 1 savdo ----
@@ -212,5 +288,5 @@
     return qisqaScan(closedOnly(await fetchPages("XAUUSD", "15MIN", 10), 900000));
   }
 
-  W.NPS = { fetchBars, fetchPages, closedOnly, atrWilder, turtleScan, goldTurtle, donchianScan, d1TrendMap, nasDonchian, ethDonchian, qisqaScan, goldQisqa, tday, nyWeekday, nyHM, INS };
+  W.NPS = { robotTurtle, goldH1, goldH4, toH4, volArr, fetchBars, fetchPages, closedOnly, atrWilder, turtleScan, goldTurtle, donchianScan, d1TrendMap, nasDonchian, ethDonchian, qisqaScan, goldQisqa, tday, nyWeekday, nyHM, INS };
 })(window);
