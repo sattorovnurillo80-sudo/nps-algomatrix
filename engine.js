@@ -1,4 +1,4 @@
-/* NPS AlgoMatrix — mustaqil dvigatel (v62, 2026-11-30: robot v1.14 va bot qoidalariga moslandi).
+/* NPS AlgoMatrix — mustaqil dvigatel (v64, 2026-11-30: robot v1.15 va bot qoidalari).
    Narxlar: Dukascopy (bepul, JSONP). Strategiyalar botdagi Python kodi bilan bir xil qoidalarda.
    Strategiyalar: XAUUSD Turtle H1, NAS100 Donchian M30, ETHUSD Donchian H1, XAUUSD QISQA M15 (hammasi Python bilan bir xil natija berishi tekshirilgan). */
 (function (W) {
@@ -11,14 +11,16 @@
     return new Promise((ok, fail) => {
       const cb = "_nps" + Math.random().toString(36).slice(2);
       const s = document.createElement("script");
-      const done = (fn, v) => { delete W[cb]; s.remove(); fn(v); };
-      W[cb] = d => done(ok, (d || []).map(r => ({ t: r[0], o: r[1], h: r[2], l: r[3], c: r[4] })).reverse());
+      let to = null;
+      const done = (fn, v) => { clearTimeout(to); W[cb] = () => {}; s.remove(); setTimeout(() => { delete W[cb]; }, 60000); fn(v); };
+      // v64: ro'yxat bo'lmagan javob xato deb olinadi (oldin osilib qolardi)
+      W[cb] = d => Array.isArray(d) ? done(ok, d.map(r => ({ t: r[0], o: r[1], h: r[2], l: r[3], c: r[4] })).reverse()) : done(fail, new Error("narx manbasi noto'g'ri javob berdi"));
       s.onerror = () => done(fail, new Error("narx manbasi javob bermadi"));
       s.src = "https://freeserv.dukascopy.com/2.0/index.php?path=chart%2Fjson3&instrument=" + encodeURIComponent(INS[sym]) +
         "&offer_side=B&interval=" + interval + "&splits=true&stocks=true&limit=" + (limit || 500) +
         "&time_direction=P&timestamp=" + Date.now() + "&jsonp=" + cb;
       document.head.appendChild(s);
-      setTimeout(() => { if (W[cb]) done(fail, new Error("vaqt tugadi")); }, 15000);
+      to = setTimeout(() => done(fail, new Error("vaqt tugadi")), 15000);
     });
   }
 
@@ -41,57 +43,6 @@
     return { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 }[s];
   };
 
-  // XAUUSD Turtle H1: kirish 20-sham kanal, chiqish 10-sham kanal, SL 2xATR14, TP 4R (robot qoidasi; botda TP yo'q)
-  function turtleScan(h, opt) {
-    opt = Object.assign({ nIn: 20, nOut: 10, slAtr: 2, tpR: null, spread: 0 }, opt || {});
-    const N = h.length; if (N < 60) return [];
-    const hi = h.map(b => b.h), lo = h.map(b => b.l), cl = h.map(b => b.c);
-    const A = atrWilder(h, 14);
-    const hh = roll(hi, opt.nIn, a => Math.max(...a)), ll = roll(lo, opt.nIn, a => Math.min(...a));
-    const xh = roll(hi, opt.nOut, a => Math.max(...a)), xl = roll(lo, opt.nOut, a => Math.min(...a));
-    const trades = []; let i = 60;
-    while (i < N) {
-      if (nyWeekday(h[i].t) >= 5 || isNaN(hh[i - 1]) || isNaN(A[i])) { i++; continue; }
-      const d = cl[i] > hh[i - 1] ? 1 : cl[i] < ll[i - 1] ? -1 : 0;
-      if (!d) { i++; continue; }
-      const sl = cl[i] - d * opt.slAtr * A[i];
-      const tr = { dir: d, sigT: h[i].t + H1, ref: cl[i], sl, atr: A[i], chan: d === 1 ? hh[i - 1] : ll[i - 1] };
-      if (i + 1 >= N) { tr.status = "pending"; trades.push(tr); break; }
-      const e = h[i + 1].o + d * opt.spread, R = (e - sl) * d;
-      if (R <= 0) { i++; continue; }
-      const tp = opt.tpR ? e + d * opt.tpR * R : null;
-      Object.assign(tr, { entry: e, entryT: h[i + 1].t, R, tp, status: "open" });
-      let ex = null;
-      for (let k = i + 1; k < N; k++) {
-        const b = h[k];
-        if (k > i + 1) {
-          const j = k - 1;
-          if ((d === 1 && cl[j] < xl[j - 1]) || (d === -1 && cl[j] > xh[j - 1])) { ex = [k, b.o, "CHIQISH"]; break; }
-        }
-        if (d === 1 ? b.l <= sl : b.h >= sl) { ex = [k, sl, "SL"]; break; }
-        if (tp !== null && (d === 1 ? b.h >= tp : b.l <= tp)) { ex = [k, tp, "TP"]; break; }
-      }
-      if (ex) {
-        const [k, px, why] = ex, pts = (px - e) * d;
-        Object.assign(tr, { status: "closed", exitT: h[k].t, exit: px, result: why, pts, rr: pts / R });
-        trades.push(tr); i = k + 1;
-      } else {
-        tr.exitLevel = d === 1 ? xl[N - 1] : xh[N - 1];
-        trades.push(tr); break;
-      }
-    }
-    return trades;
-  }
-
-  async function goldTurtle(opt) {
-    const h = closedOnly(await fetchBars("XAUUSD", "1HOUR", 500), H1);
-    const trades = turtleScan(h, opt);
-    const last = h[h.length - 1];
-    const hi = h.slice(-20).map(b => b.h), lo = h.slice(-20).map(b => b.l);
-    return { trades, levels: { buyAbove: Math.max(...hi), sellBelow: Math.min(...lo), close: last.c, asOf: last.t + H1 } };
-  }
-
-
   // ---- Donchian + kunlik trend (NAS100 M30 n=20, ETHUSD H1 n=55) ----
   const SPREAD = { XAUUSD: 0.4, NAS100: 1.8, ETHUSD: 3.0 };
   async function fetchPages(sym, interval, pages) {
@@ -99,8 +50,11 @@
     for (let p = 0; p < pages; p++) {
       const b = await new Promise((ok, fail) => {
         const cb = "_nps" + Math.random().toString(36).slice(2), s = document.createElement("script");
-        W[cb] = d => { delete W[cb]; s.remove(); ok((d || []).map(r => ({ t: r[0], o: r[1], h: r[2], l: r[3], c: r[4] }))); };
-        s.onerror = () => { delete W[cb]; s.remove(); fail(new Error("narx manbasi javob bermadi")); };
+        const to = setTimeout(() => { W[cb] = () => {}; s.remove(); fail(new Error("vaqt tugadi")); }, 15000);   // v63: 15 s kutish chegarasi
+        W[cb] = d => { clearTimeout(to); delete W[cb]; s.remove();
+          if (!Array.isArray(d)) { fail(new Error("narx manbasi noto'g'ri javob berdi")); return; }     // v64: endi osilib qolmaydi
+          ok(d.map(r => ({ t: r[0], o: r[1], h: r[2], l: r[3], c: r[4] }))); };
+        s.onerror = () => { clearTimeout(to); delete W[cb]; s.remove(); fail(new Error("narx manbasi javob bermadi")); };
         s.src = "https://freeserv.dukascopy.com/2.0/index.php?path=chart%2Fjson3&instrument=" + encodeURIComponent(INS[sym]) +
           "&offer_side=B&interval=" + interval + "&splits=true&stocks=true&limit=500&time_direction=P&timestamp=" + ts + "&jsonp=" + cb;
         document.head.appendChild(s);
@@ -152,7 +106,9 @@
         }
       }
       if (ex) { const [k, px, why] = ex; Object.assign(tr, { status: "closed", exit: px, result: why, rr: (px - ent) * d / R }); trades.push(tr); i = k + 1; }
-      else { Object.assign(tr, { sl, trailOn: trail }); tr.exitLevel = d === 1 ? mn(lo, N, m) : mx(hi, N, m); trades.push(tr); break; }
+      else { Object.assign(tr, { sl, trailOn: trail }); tr.exitLevel = d === 1 ? mn(lo, N, m) : mx(hi, N, m);
+        const j = N - 1; if (j > e && (d === 1 ? cl[j] < mn(lo, j, m) : cl[j] > mx(hi, j, m))) tr.exitNext = true;   // v64: chiqish — keyingi sham ochilishida
+        trades.push(tr); break; }
     }
     return trades;
   }
@@ -288,5 +244,5 @@
     return qisqaScan(closedOnly(await fetchPages("XAUUSD", "15MIN", 10), 900000));
   }
 
-  W.NPS = { robotTurtle, goldH1, goldH4, toH4, volArr, fetchBars, fetchPages, closedOnly, atrWilder, turtleScan, goldTurtle, donchianScan, d1TrendMap, nasDonchian, ethDonchian, qisqaScan, goldQisqa, tday, nyWeekday, nyHM, INS };
+  W.NPS = { robotTurtle, goldH1, goldH4, toH4, volArr, fetchBars, fetchPages, closedOnly, atrWilder, donchianScan, d1TrendMap, nasDonchian, ethDonchian, qisqaScan, goldQisqa, tday, nyWeekday, nyHM, INS };
 })(window);

@@ -55,6 +55,7 @@ const LOC = {uz: "uz-Latn-UZ", ru: "ru-RU", en: "en-GB"};
 const WD = {uz: ["Du","Se","Ch","Pa","Ju","Sh","Ya"], ru: ["пн","вт","ср","чт","пт","сб","вс"], en: ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]};
 const TKW = {format: d => { const p = new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Tashkent", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).formatToParts(d), g = k => p.find(x => x.type === k).value;
   const i = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].indexOf(g("weekday")); return `${WD[lang][i]} ${g("hour")}:${g("minute")}`; }};
+const TKFULL = new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Tashkent", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
 const tkStr = ms => { const p = TKF.formatToParts(new Date(ms)), g = k => p.find(x => x.type === k).value; return `${g("day")}.${g("month")} ${g("hour")}:${g("minute")}`; };
 const hms = sec => { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
   return (h ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + String(s).padStart(2, "0"); };
@@ -118,7 +119,7 @@ function renderNews(){
   const now = Date.now(), up = NEWS.filter(e => e.t > now - 5 * 60000);
   if(!up.length){ el.className = "card gold news"; el.innerHTML = `<span class="mute">${t("nw_none")}</span>`; return; }
   const n = up[0], rest = up.slice(1, 4);
-  el.innerHTML = `<div class="row"><span class="pill ${n.impact === "High" ? "danger" : "soon"}">USD · ${esc(n.impact)}</span><span class="mute num">${t("nw_at", {t: TKW.format(new Date(n.t))})}</span></div>
+  el.innerHTML = `<div class="row"><span class="pill ${n.impact === "High" ? "danger" : "soon"}">USD · ${esc(t(n.impact === "High" ? "imp_hi" : "imp_med"))}</span><span class="mute num">${t("nw_at", {t: TKW.format(new Date(n.t))})}</span></div>
     <div class="ttl">${esc(n.title)}</div><div class="when" id="nwcd">--:--</div><small class="mute" id="nwlbl">${t("nw_left")}</small>
     <div class="alert" id="nwalert" hidden></div>
     ${rest.length ? `<ul>${rest.map(e => `<li><span>${esc(e.title)}</span><b>${TKW.format(new Date(e.t))}</b></li>`).join("")}</ul>` : ""}`;
@@ -146,11 +147,13 @@ async function loadMarkets(){
       const ref = h.filter(b => b.t <= a.t - 24 * H).pop() || h[0];
       out.push({sym, p: a.c, ch: (a.c / ref.c - 1) * 100});
     }
-    MK = out; renderMarkets();
-  }catch(e){}
+    MK = out; MKERR = false; renderMarkets();
+  }catch(e){ MKERR = true; renderMarkets(); }
 }
+let MKERR = false;
 function renderMarkets(){
   const el = $("mk"); if(!el) return;
+  if(MKERR && !MK){ el.innerHTML = `<div style="grid-column:1/-1"><small class="sell">${t("sg_err")}</small> <button type="button" class="btn sm ghost" onclick="loadMarkets()">${t("retry")}</button></div>`; return; }
   const names = {XAUUSD: "XAU", NAS100: "NAS100", ETHUSD: "ETH", BTCUSD: "BTC"};
   el.innerHTML = (MK || ["XAUUSD","NAS100","ETHUSD","BTCUSD"].map(sym => ({sym}))).map(m =>
     `<div><small>${names[m.sym]}</small><b>${m.p != null ? px(m.sym, m.p) : "…"}</b>${m.ch != null ? `<i class="${m.ch >= 0 ? "buy" : "sell"}">${m.ch >= 0 ? "+" : ""}${m.ch.toFixed(2)}%</i>` : ""}</div>`).join("");
@@ -160,7 +163,7 @@ function renderMarkets(){
 let LIVE = null, loading = false, lastErr = null;
 async function getLive(){
   const N = window.NPS;
-  const xh = N.closedOnly(await N.fetchPages("XAUUSD", "1HOUR", 3), H);
+  const xh = N.closedOnly(await N.fetchPages("XAUUSD", "1HOUR", 8), H);   // v64: ~165 kun tarix — kunlik EMA50 robotdagiga yaqinlashadi
   const nh = await N.fetchPages("NAS100", "1HOUR", 3), nm = N.closedOnly(await N.fetchPages("NAS100", "30MIN", 2), 1800000);
   const chan = (b, n) => { const s = b.slice(-n); return {hi: Math.max(...s.map(x => x.h)), lo: Math.min(...s.map(x => x.l))}; };
   const trendNow = (map, tt) => map.get(N.tday(tt)) || 0;
@@ -193,19 +196,21 @@ function card(S){
     <button type="button" class="btn sm pri" data-took="${S.id}|${sym}|${dir}|${ent}|${slAbs}|${tp || ""}">${t("sg_took")}</button></div>`;
   if(cur && cur.status === "open"){
     const fl = (S.last.c - cur.entry) * cur.dir / cur.R;
-    pill = `<span class="pill ${cur.dir === 1 ? "on" : "danger"}">${t("sg_open")} ${cur.dir === 1 ? "BUY" : "SELL"}</span>`;
+    pill = cur.exitNext ? `<span class="pill soon">${t("sg_exitpill")}</span>`
+      : `<span class="pill ${cur.dir === 1 ? "on" : "danger"}">${t("sg_open")} ${cur.dir === 1 ? "BUY" : "SELL"}</span>`;
     body = `<div class="kv"><span>${t("sg_entry")}</span><b>${px(sym, cur.entry)}</b>
-      <span>SL${cur.trailOn ? " · " + t("sg_trail") : ""}</span><b>${px(sym, cur.sl)} <small class="mute">(1R = ${fmt(cur.R, 1)} p)</small></b>
+      <span>SL${cur.trailOn ? " · " + t("sg_trail") : ""}</span><b>${px(sym, cur.sl)} <small class="mute">(1R = ${fmt(cur.R, 1)} ${t("pt")})</small></b>
       ${cur.tp ? `<span>TP</span><b>${px(sym, cur.tp)}</b>` : ""}
       ${cur.exitLevel != null ? `<span>${t("sg_exitlv", {n: S.xn})}</span><b>${px(sym, cur.exitLevel)}</b>` : ""}
       <span>${t("sg_now")}</span><b>${px(sym, S.last.c)} · ${rTxt(fl)}</b></div>
-      <small class="num mute">${t("sg_signal")} ${tkStr(cur.sigT)}</small>`;
+      <small class="num mute">${t("sg_signal")} ${tkStr(cur.sigT)}</small>
+      ${cur.exitNext ? `<div class="alert">${t("sg_exitnow")}</div>` : ""}`;
     acts = btns(cur.R, cur.dir, cur.entry, cur.sl, cur.tp);
   } else if(cur && cur.status === "pending"){
     pill = `<span class="pill soon">${t("sg_new")}</span>`;
     const R = Math.abs(cur.ref - cur.sl);
     body = `<div class="kv"><span>${t("sg_dir")}</span><b>${side(cur.dir)}</b><span>${t("sg_ref")}</span><b>${px(sym, cur.ref)}</b>
-      <span>SL</span><b>${px(sym, cur.sl)} <small class="mute">(${fmt(R, 1)} p)</small></b></div><small class="mute">${t("sg_pend")}</small>`;
+      <span>SL</span><b>${px(sym, cur.sl)} <small class="mute">(${fmt(R, 1)} ${t("pt")})</small></b></div><small class="mute">${t("sg_pend")}</small>`;
     acts = btns(R, cur.dir, cur.ref, cur.sl, null);
   } else {
     pill = `<span class="pill off">${t("sg_wait")}</span>`;
@@ -242,7 +247,7 @@ function renderSignals(){
     <div><small>${t("sg_tot")}</small><b class="${sumR >= 0 ? "buy" : "sell"}">${sumR >= 0 ? "+" : ""}${sumR.toFixed(2)}R</b></div>`;
   const res = r => ({SL: "r_sl", TP: "r_tp", CHIQISH: "r_exit", VAQT: "r_time", TRAIL: "r_trail"})[r] || "r_exit";
   $("siglist").innerHTML = closed.slice(0, 15).map(x =>
-    `<div class="sig"><span class="t">${side(x.dir)} ${x.S.sym} <small>· ${x.S.name} ${x.S.tf}</small></span><span class="r">${rTxt(x.rr)}</span>
+    `<div class="sig"><span class="t">${side(x.dir)} ${x.S.sym} <small>· ${x.S.name}${x.S.name.includes(x.S.tf) ? "" : " " + x.S.tf}</small></span><span class="r">${rTxt(x.rr)}</span>
      <small class="num">${tkStr(x.sigT)} · ${t("sg_entry")} ${px(x.S.sym, x.entry)} → ${px(x.S.sym, x.exit)} · ${t(res(x.result))}</small></div>`).join("")
     || `<small class="mute">${t("sg_none")}</small>`;
 }
@@ -314,7 +319,12 @@ function renderChart(){
 }
 
 /* ---- savdo jurnali (localStorage) ---- */
-let J = []; try{ J = JSON.parse(load("journal") || "[]") }catch(e){ J = [] }
+let J = [];
+const okE = e => e && typeof e === "object" && isFinite(e.id) && isFinite(e.t) && typeof e.sym === "string" && Object.prototype.hasOwnProperty.call(VAL, e.sym) && (e.dir === 1 || e.dir === -1) && e.entry > 0 && e.sl > 0 && e.lot > 0;
+(function(){ const raw = load("journal");
+  try{ const a = JSON.parse(raw || "[]"); J = Array.isArray(a) ? a.filter(okE) : []; if(Array.isArray(a) && J.length !== a.length) store("journal_bad", raw); }
+  catch(e){ J = []; if(raw) store("journal_bad", raw); }          // v63: buzilgan jurnal o'chirilmaydi, zaxiraga olinadi
+})();
 const saveJ = () => store("journal", JSON.stringify(J));
 let jdir = 1;
 function setDir(d){ jdir = d; document.querySelectorAll("#jdir button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.d === d)); }
@@ -326,6 +336,7 @@ $("jform").onsubmit = ev => {
   const e = {id: Date.now(), t: Date.now(), sym: $("jsym").value, src: $("jsrc").value, dir: jdir, entry: +$("jent").value, sl: +$("jsl").value,
     tp: $("jtp").value ? +$("jtp").value : null, lot: +$("jlot").value, cent: $("jcent").value === "1", exit: null};
   if(!(e.entry > 0 && e.sl > 0 && e.lot > 0) || (e.entry - e.sl) * e.dir <= 0){ alertInline(t("jr_bad")); return; }
+  if(e.tp != null && !((e.tp - e.entry) * e.dir > 0)){ alertInline(t("jr_badtp")); return; }     // v64: TP yo'nalishga mos bo'lsin
   J.unshift(e); saveJ(); $("jent").value = ""; $("jsl").value = ""; $("jtp").value = ""; renderJournal();
   $("jlist").scrollIntoView({behavior: "smooth"});
 };
@@ -343,8 +354,8 @@ function renderJournal(){
   $("jlist").innerHTML = J.map(e => {
     const v = pl(e), r = rOf(e);
     const right = e.exit == null ? `<span class="pill soon">${t("jr_open")}</span>` : `<span class="${v >= 0 ? "buy" : "sell"}">${money(v)}<br><small>${r >= 0 ? "+" : ""}${r.toFixed(2)}R</small></span>`;
-    return `<div class="jr"><span><b>${side(e.dir)} ${e.sym}</b> <small class="mute">· ${esc(srcName(e.src))} · ${e.lot}${e.cent ? " cent" : ""}</small></span><span class="r">${right}</span>
-      <small class="num">${tkStr(e.t)} · ${t("sg_entry")} ${px(e.sym, e.entry)} · SL ${px(e.sym, e.sl)}${e.tp ? " · TP " + px(e.sym, e.tp) : ""}${e.exit != null ? " → " + px(e.sym, e.exit) : ""}</small>
+    return `<div class="jr"><span><b>${side(e.dir)} ${esc(e.sym)}</b> <small class="mute">· ${esc(srcName(e.src))} · ${esc(e.lot)}${e.cent ? " " + t("cent") : ""}</small></span><span class="r">${right}</span>
+      <small class="num">${tkStr(e.t)} · ${t("sg_entry")} ${px(e.sym, e.entry)} · SL ${px(e.sym, e.sl)}${e.tp ? " · TP " + px(e.sym, e.tp) : ""}${e.exit != null ? " → " + px(e.sym, e.exit) + (e.tx ? " (" + tkStr(e.tx) + ")" : "") : ""}</small>
       <div class="acts">${e.exit == null ? `<input type="number" inputmode="decimal" step="any" placeholder="${t("jr_exitp")}" style="flex:1;min-width:120px" data-exin="${e.id}"><button type="button" class="btn sm pri" data-close="${e.id}">${t("jr_close")}</button>` : ""}
       <button type="button" class="btn sm ghost" data-del="${e.id}">${t("jr_del")}</button></div></div>`;
   }).join("") || `<small class="mute">${t("jr_empty")}</small>`;
@@ -356,8 +367,23 @@ function renderJournal(){
     if(b.dataset.armed){ J = J.filter(x => x.id !== +b.dataset.del); saveJ(); renderJournal(); }
     else { b.dataset.armed = "1"; b.textContent = t("jr_delq"); b.classList.remove("ghost"); setTimeout(() => { if(b.isConnected){ delete b.dataset.armed; b.textContent = t("jr_del"); b.classList.add("ghost"); } }, 4000); } });
 }
+/* v63: jurnal zaxirasi (JSON) */
+$("jexp").onclick = () => {
+  const blob = new Blob([JSON.stringify({app: "NPS AlgoMatrix", v: 64, at: Date.now(), journal: J}, null, 1)], {type: "application/json"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "nps_jurnal_zaxira.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$("jimp").onclick = () => $("jfile").click();
+$("jfile").onchange = ev => {
+  const f = ev.target.files[0]; if(!f) return;
+  f.text().then(tx => { let a; try{ const o = JSON.parse(tx); a = Array.isArray(o) ? o : o.journal; }catch(e){ a = null; }
+    if(!Array.isArray(a)){ alertInline(t("jr_impbad")); return; }
+    const have = new Set(J.map(e => e.id)), add = a.filter(okE).filter(e => !have.has(e.id));
+    J = J.concat(add).sort((x, y) => y.t - x.t); saveJ(); renderJournal(); alertInline(t("jr_impok", {n: add.length})); });
+  ev.target.value = "";
+};
 $("jcsv").onclick = () => {
-  const rows = [["sana","bozor","manba","yonalish","lot","cent","kirish","SL","TP","chiqish","natija_$","R"]].concat(J.map(e => [tkStr(e.t), e.sym, e.src, e.dir === 1 ? "BUY" : "SELL", e.lot, e.cent ? 1 : 0, e.entry, e.sl, e.tp ?? "", e.exit ?? "", e.exit == null ? "" : pl(e).toFixed(2), e.exit == null ? "" : rOf(e).toFixed(2)]));
+  const full = ms => { const p = TKFULL.formatToParts(new Date(ms)), g = k => p.find(x => x.type === k).value; return `${g("year")}-${g("month")}-${g("day")} ${g("hour")}:${g("minute")}`; };
+  const rows = [["sana","bozor","manba","yonalish","lot","cent","kirish","SL","TP","chiqish","yopilgan_vaqt","natija_$","R"]].concat(J.map(e => [full(e.t), e.sym, e.src, e.dir === 1 ? "BUY" : "SELL", e.lot, e.cent ? 1 : 0, e.entry, e.sl, e.tp ?? "", e.exit ?? "", e.tx ? full(e.tx) : "", e.exit == null ? "" : pl(e).toFixed(2), e.exit == null ? "" : rOf(e).toFixed(2)]));
   const blob = new Blob([rows.map(r => r.join(",")).join("\n")], {type: "text/csv"});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "nps_jurnal.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 };
@@ -413,14 +439,16 @@ $("krefresh").onclick = loadCrypto;
 /* ---- lot kalkulyator ---- */
 let cent = load("cent") === "1";
 function calc(){
+  if(!VAL[$("sym").value]) $("sym").value = "XAUUSD";          // v64: eski/noto'g'ri qiymat $NaN bermasin
   const bal = +$("bal").value, rp = +$("risk").value, sl = +$("slp").value, v = VAL[$("sym").value];
   const plan = bal * rp / 100, exact = (sl > 0 && v > 0) ? plan / (sl * v) : 0, k = cent ? 100 : 1;
   const step = (!cent && $("sym").value === "NAS100") ? 0.1 : 0.01;
   let shown = Math.floor(exact * k / step + 1e-9) * step, warn = "";
   if(shown < step){ shown = step; const minLoss = step / k * sl * v;
-    warn = t("lt_warn", {m: step.toFixed(2), loss: fmt(minLoss), pct: (minLoss / bal * 100).toFixed(1)}) + (cent ? "" : t("lt_warn2")); }
+    warn = t("lt_warn", {m: step.toFixed(2), loss: fmt(minLoss), pct: bal > 0 ? (minLoss / bal * 100).toFixed(1) : "—"}) + (cent ? "" : t("lt_warn2")); }
+  if(cent) warn = (warn ? warn + " " : "") + t("lt_centhint");
   const loss = shown / k * sl * v;
-  $("lotOut").textContent = shown.toFixed(2) + (cent ? " cent" : "");
+  $("lotOut").textContent = shown.toFixed(2) + (cent ? " " + t("cent") : "");
   $("lossOut").textContent = "$" + fmt(loss) + (cent ? ` (${fmt(loss * 100, 0)} USC)` : "");
   $("planOut").textContent = "$" + fmt(plan);
   $("lotWarn").hidden = !warn; $("lotWarn").textContent = warn;
@@ -433,7 +461,20 @@ $("accStd").onclick = () => { cent = false; calc(); }; $("accCent").onclick = ()
 /* ---- ishga tushirish ---- */
 $("refresh").onclick = refresh;
 setInterval(() => { if(!document.hidden) refresh(); }, 5 * 60000);
+/* v64: har M30/H1/H4 sham yopilgandan 20 s keyin ham yangilanadi — signal kechikmaydi */
+(function nextClose(){
+  const now = Date.now(), at = Math.ceil((now + 1000) / 1800000) * 1800000 + 20000;
+  setTimeout(() => { if(!document.hidden) refresh(); nextClose(); }, at - now);
+})();
 setInterval(() => { if(!document.hidden) loadNews(); }, 30 * 60000);
 document.addEventListener("visibilitychange", () => { if(!document.hidden && LIVE && Date.now() - LIVE.at > 4 * 60000) refresh(); });
 applyLang(); show(); refresh(); loadNews();
-if("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if("serviceWorker" in navigator && location.protocol === "https:"){
+  navigator.serviceWorker.register("sw.js").then(reg => {
+    const show = () => { if($("updbar")) return; const d = document.createElement("div"); d.id = "updbar"; d.className = "updbar";
+      d.innerHTML = `<span>${t("upd_new")}</span><button type="button" class="btn sm pri">${t("upd_btn")}</button>`;
+      d.querySelector("button").onclick = () => location.reload(); document.body.appendChild(d); };
+    reg.addEventListener("updatefound", () => { const w = reg.installing; if(w) w.addEventListener("statechange", () => { if(w.state === "installed" && navigator.serviceWorker.controller) show(); }); });
+    setInterval(() => reg.update().catch(() => {}), 30 * 60000);
+  }).catch(() => {});
+}
