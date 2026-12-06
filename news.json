@@ -1,20 +1,56 @@
 [
  {
-  "title": "Average Hourly Earnings m/m",
+  "title": "Federal Funds Rate",
   "country": "USD",
-  "date": "2026-12-04T08:30:00-05:00",
+  "date": "2026-12-09T14:00:00-05:00",
   "impact": "High"
  },
  {
-  "title": "Non-Farm Employment Change",
+  "title": "FOMC Economic Projections",
   "country": "USD",
-  "date": "2026-12-04T08:30:00-05:00",
+  "date": "2026-12-09T14:00:00-05:00",
   "impact": "High"
  },
  {
-  "title": "Unemployment Rate",
+  "title": "FOMC Statement",
   "country": "USD",
-  "date": "2026-12-04T08:30:00-05:00",
+  "date": "2026-12-09T14:00:00-05:00",
   "impact": "High"
+ },
+ {
+  "title": "FOMC Press Conference",
+  "country": "USD",
+  "date": "2026-12-09T14:30:00-05:00",
+  "impact": "High"
+ },
+ {
+  "title": "Core CPI m/m",
+  "country": "USD",
+  "date": "2026-12-10T08:30:00-05:00",
+  "impact": "High"
+ },
+ {
+  "title": "Core CPI y/y",
+  "country": "USD",
+  "date": "2026-12-10T08:30:00-05:00",
+  "impact": "High"
+ },
+ {
+  "title": "CPI m/m",
+  "country": "USD",
+  "date": "2026-12-10T08:30:00-05:00",
+  "impact": "High"
+ },
+ {
+  "title": "CPI y/y",
+  "country": "USD",
+  "date": "2026-12-10T08:30:00-05:00",
+  "impact": "High"
+ },
+ {
+  "title": "FOMC Member Waller Speaks",
+  "country": "USD",
+  "date": "2026-12-11T14:00:00-05:00",
+  "impact": "Medium"
  }
 ]
