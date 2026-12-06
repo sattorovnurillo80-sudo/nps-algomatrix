@@ -166,3 +166,32 @@ en:{pt:"pts",cent:"cent",imp_hi:"High",imp_med:"Medium",sg_exitpill:"Exit signal
  kr_strat:"ETHUSD strategy",kr_wait:"The strategy card appears once Signals has loaded.",kr_note:"No crypto strategy is active.",
  foot:"NPS AlgoMatrix · for personal use · not financial advice"}
 };
+
+/* v65: kirish yo'riqnomasi, bildirishnomalar, killzone */
+Object.assign(T.uz, {g_copy:"Nusxa",g_go:"Kirish mumkin — 15 daqiqa ichida kirmasangiz, bu signalni o'tkazib yuboring.",g_care:"Ehtiyot bo'ling: pastdagi shartlardan biri bajarilmagan.",g_late:"Kirish vaqti o'tdi — kech kirish xavfli, keyingi signalni kuting.",
+ g_s1:"Market buyurtma · {d}",g_notp:"yo'q — ergashuvchi stop yoki chiqish signali",g_lot:"Lot (balansingiz bo'yicha)",g_loss:"SL urilsa −${l} ({p}%)",g_setbal:"Balansni «Lot» bo'limida kiriting →",
+ g_c_time:"Kirish vaqti hali tugamagan",g_c_late:"Kirish vaqti tugagan",g_c_run:"Narx TP tomonga uzoq ketmagan ({r}R, 0.5R gacha mumkin)",g_c_sl:"Narx SL ga yaqinlashmagan",
+ g_c_news:"30 daqiqa ichida kuchli yangilik: {n} ({t})",g_c_nonews:"Yaqin 30 daqiqada kuchli yangilik yo'q",g_c_risk:"Bitta savdo riski {p}% (2% dan oshmasin)",g_c_nobal:"Balans kiritilmagan — risk hisoblanmadi",
+ g_c_day:"Bugun jurnalda {n} ta savdo, {s} ta SL (2 ta SL bo'lsa — bugun to'xtang)",
+ g_dont_h:"Kirmang, agar…",g_d1:"narx kirishdan 0.5R dan ko'proq TP tomonga ketib bo'lgan bo'lsa (quvib kirmang)",g_d2:"kirish vaqti (15 daqiqa) tugagan bo'lsa",g_d3:"30 daqiqa ichida kuchli AQSh yangiligi bo'lsa",g_d4:"bugun 2 ta SL bo'lgan yoki bitta savdo riski 2% dan oshsa",
+ g_kz:"Faol vaqt",g_nt_on:"🔔 Bildirishnomalar yoqilgan",g_nt_off:"🔕 Bildirishnomalarni yoqish",g_nt_no:"Bu brauzer bildirishnoma bermaydi",
+ g_nt_hint:"Yangi signal va yangilikdan 15 daqiqa oldin xabar keladi (ilova ochiq yoki fonda bo'lsa; iPhone da — bosh ekranga qo'shilgan bo'lsa).",
+ g_nt_news:"Kuchli yangilikka {t} qoldi",g_nt_sig:"Kirish {e} · SL {s} — 15 daqiqa ichida kiring yoki o'tkazib yuboring"});
+Object.assign(T.ru, {g_copy:"Копир.",g_go:"Можно входить — если не войдёте за 15 минут, пропустите этот сигнал.",g_care:"Осторожно: одно из условий ниже не выполнено.",g_late:"Время входа прошло — поздний вход рискован, ждите следующий сигнал.",
+ g_s1:"Рыночный ордер · {d}",g_notp:"нет — трейлинг-стоп или сигнал выхода",g_lot:"Лот (по вашему балансу)",g_loss:"при SL −${l} ({p}%)",g_setbal:"Укажите баланс в разделе «Лот» →",
+ g_c_time:"Время входа ещё не истекло",g_c_late:"Время входа истекло",g_c_run:"Цена не ушла далеко к TP ({r}R, допустимо до 0.5R)",g_c_sl:"Цена не подошла к SL",
+ g_c_news:"Сильная новость в ближайшие 30 мин: {n} ({t})",g_c_nonews:"Сильных новостей в ближайшие 30 мин нет",g_c_risk:"Риск сделки {p}% (не больше 2%)",g_c_nobal:"Баланс не указан — риск не рассчитан",
+ g_c_day:"Сегодня в журнале {n} сделок, {s} SL (после 2 SL — остановитесь)",
+ g_dont_h:"Не входите, если…",g_d1:"цена уже ушла к TP больше чем на 0.5R от входа (не догоняйте)",g_d2:"время входа (15 минут) истекло",g_d3:"в ближайшие 30 минут сильная новость США",g_d4:"сегодня уже 2 SL или риск сделки больше 2%",
+ g_kz:"Активное время",g_nt_on:"🔔 Уведомления включены",g_nt_off:"🔕 Включить уведомления",g_nt_no:"Этот браузер не поддерживает уведомления",
+ g_nt_hint:"Уведомление о новом сигнале и за 15 минут до новости (если приложение открыто или в фоне; на iPhone — если добавлено на главный экран).",
+ g_nt_news:"До сильной новости {t}",g_nt_sig:"Вход {e} · SL {s} — войдите в течение 15 минут или пропустите"});
+Object.assign(T.en, {g_copy:"Copy",g_go:"You can enter — if you don't enter within 15 minutes, skip this signal.",g_care:"Careful: one of the conditions below is not met.",g_late:"Entry time is over — a late entry is risky, wait for the next signal.",
+ g_s1:"Market order · {d}",g_notp:"none — trailing stop or exit signal",g_lot:"Lot (for your balance)",g_loss:"if SL hits −${l} ({p}%)",g_setbal:"Enter your balance in the Lot tab →",
+ g_c_time:"Entry time is not over yet",g_c_late:"Entry time is over",g_c_run:"Price hasn't run far toward TP ({r}R, up to 0.5R is fine)",g_c_sl:"Price is not near the SL",
+ g_c_news:"High-impact news within 30 min: {n} ({t})",g_c_nonews:"No high-impact news in the next 30 min",g_c_risk:"Trade risk {p}% (keep it under 2%)",g_c_nobal:"No balance entered — risk not calculated",
+ g_c_day:"Today in the journal: {n} trades, {s} SL (after 2 SL — stop for the day)",
+ g_dont_h:"Don't enter if…",g_d1:"price already ran more than 0.5R toward TP (don't chase)",g_d2:"the 15-minute entry window is over",g_d3:"high-impact US news is within 30 minutes",g_d4:"you've had 2 SL today or the trade risk is above 2%",
+ g_kz:"Active time",g_nt_on:"🔔 Notifications on",g_nt_off:"🔕 Turn on notifications",g_nt_no:"This browser doesn't support notifications",
+ g_nt_hint:"You get a message for a new signal and 15 minutes before news (while the app is open or in the background; on iPhone — when added to the home screen).",
+ g_nt_news:"{t} until high-impact news",g_nt_sig:"Entry {e} · SL {s} — enter within 15 minutes or skip"});

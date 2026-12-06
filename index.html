@@ -180,6 +180,17 @@ nav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(
 @keyframes pop{from{opacity:0;transform:scale(.55);filter:blur(8px)}}
 @keyframes up{from{opacity:0;transform:translateY(12px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.guide{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;display:grid;gap:10px}
+.gtop{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;border:1px solid var(--line)}
+.gtop.ok{background:rgba(46,204,113,.08);border-color:rgba(46,204,113,.35)} .gtop.no{background:rgba(255,184,77,.08);border-color:rgba(255,184,77,.35)}
+.gtop .ewin{font:700 22px/1 var(--f-num);min-width:64px} .gtop b{font-size:13.5px;line-height:1.35}
+.steps{margin:0;padding:0;list-style:none;counter-reset:st;display:grid;gap:6px}
+.steps li{counter-increment:st;display:grid;grid-template-columns:22px 1fr auto auto;align-items:center;gap:8px;font-size:13.5px}
+.steps li::before{content:counter(st);width:20px;height:20px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:11px;font-weight:700}
+.steps li span{color:var(--mute)} .steps li small{grid-column:2/-1}
+.cpy{font:600 11px var(--f-num);padding:4px 8px;border-radius:7px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+.chk{display:grid;gap:3px;font-size:12.5px} .dont summary{cursor:pointer;font-size:13px;color:var(--warn)} .dont ul{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--mute)}
+.pill.kz{margin-right:4px}
 </style>
 </head><body>
 <div id="splash" hidden><div class="glow"></div><img src="img/emblema.jpg" alt=""><p>NPS ALGOMATRIX</p></div>
@@ -200,6 +211,7 @@ nav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(
   <div class="mk" id="mk"></div>
   <h2 data-t="nw_h"></h2>
   <div class="card gold news" id="news"><span class="mute" data-t="nw_load"></span></div>
+  <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm ghost" id="ntf" aria-pressed="false"></button><small class="mute" data-t="g_nt_hint"></small></div>
   <h2 data-t="mk_sess"></h2>
   <div class="card" id="sessions"></div>
   <h2 data-t="mk_where"></h2>
@@ -342,7 +354,7 @@ nav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(
   <a class="back" href="#more" data-t="back"></a>
 </section>
 
-<p class="foot"><span data-t="foot"></span> · v64</p>
+<p class="foot"><span data-t="foot"></span> · v65</p>
 </div>
 
 <nav><div class="in">

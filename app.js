@@ -26,7 +26,7 @@ function applyLang(){
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach(el => el.innerHTML = t(el.dataset.t));
   document.querySelectorAll(".lang button").forEach(b => b.setAttribute("aria-pressed", b.dataset.l === lang));
-  renderYears(); renderSignals(); renderChart(); tvShow(false); renderJournal(); renderNews(); renderMarkets(); tick(); calc(); renderCrypto();
+  renderYears(); renderSignals(); renderChart(); tvShow(false); renderJournal(); renderNews(); renderMarkets(); tick(); calc(); renderCrypto(); renderNotifBtn();
 }
 document.querySelectorAll(".lang button").forEach(b => b.onclick = () => { lang = b.dataset.l; store("lang", lang); applyLang(); });
 
@@ -85,14 +85,18 @@ function tick(){
     if(d >= B){ A += 864e5; B += 864e5; }
     const open = !wk && d >= A && d < B;
     const pct = open ? Math.round((d - A) / (B - A) * 100) : 0;
+    const kz = open && s.n !== "s_asia" && d - A < 3 * H;          // v65: sessiya ochilgandan keyingi 3 soat — eng faol vaqt
     let pill, cd = "";
     if(wk) pill = `<span class="pill off">${t("p_wk")}</span>`;
     else if(open){ pill = `<span class="pill on">${t("p_open")}</span>`; cd = t("cd_close", {t: hms((B - d) / 1000)}); }
     else { const left = (A - d) / 1000; pill = `<span class="pill ${left <= 3600 ? "soon" : "off"}">${t("p_closed")}</span>`; cd = t("cd_open", {t: hms(left)}); }
+    if(kz) pill = `<span class="pill on kz">${t("g_kz")}</span>` + pill;
     return `<div class="sess"><b>${t(s.n)} <span class="cd ${open ? "buy" : "mute"}">${cd}</span></b>${pill}
       <small class="num">${hhmm(A)} – ${hhmm(B)} ${t("tk")} · ${t(s.note)}</small><div class="bar"><i style="width:${pct}%"></i></div></div>`;
   }).join("");
   tickNews(d);
+  document.querySelectorAll(".ewin").forEach(el => { const l = (+el.dataset.until - d) / 1000; el.textContent = l > 0 ? hms(l) : "0:00";
+    if(l <= 0 && !el.dataset.done){ el.dataset.done = 1; renderSignals(); } });
 }
 setInterval(() => { if(!document.hidden) tick(); }, 1000);
 
@@ -132,8 +136,30 @@ function tickNews(d){
   $("nwcd").textContent = left > 0 ? hms(left) : "0:00";
   const hot = left <= 600;
   el.className = "card gold news" + (hot ? " hot" : "");
+  if(left > 0 && left <= 15 * 60) notifyOnce("n" + el.dataset.t0, t("g_nt_news", {t: hms(left)}), el.querySelector(".ttl") ? el.querySelector(".ttl").textContent : "");
   $("nwalert").hidden = !hot; $("nwalert").textContent = left > 0 ? t("nw_hot") : t("nw_now");
 }
+
+/* v65: telefon bildirishnomalari (ilova ochiq yoki fonda turganda) */
+let NOTIF = load("notif") === "1";
+const notifOk = () => NOTIF && "Notification" in window && Notification.permission === "granted";
+function notifyOnce(key, title, body){
+  if(!notifOk()) return; let seen = []; try{ seen = JSON.parse(load("ntseen") || "[]"); }catch(e){}
+  if(seen.includes(key)) return; seen.push(key); store("ntseen", JSON.stringify(seen.slice(-60)));
+  try{ if(navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, {body, tag: key}));
+       else new Notification(title, {body, tag: key}); }catch(e){}
+}
+function renderNotifBtn(){
+  const b = $("ntf"); if(!b) return;
+  const sup = "Notification" in window;
+  b.textContent = !sup ? t("g_nt_no") : notifOk() ? t("g_nt_on") : t("g_nt_off");
+  b.disabled = !sup; b.setAttribute("aria-pressed", notifOk());
+}
+if($("ntf")) $("ntf").onclick = async () => {
+  if(notifOk()){ NOTIF = false; store("notif", "0"); renderNotifBtn(); return; }
+  try{ const p = await Notification.requestPermission(); NOTIF = p === "granted"; store("notif", NOTIF ? "1" : "0"); }catch(e){}
+  renderNotifBtn();
+};
 
 /* ---- bozor narxlari (pillalar) ---- */
 let MK = null;
@@ -204,7 +230,7 @@ function card(S){
       ${cur.exitLevel != null ? `<span>${t("sg_exitlv", {n: S.xn})}</span><b>${px(sym, cur.exitLevel)}</b>` : ""}
       <span>${t("sg_now")}</span><b>${px(sym, S.last.c)} · ${rTxt(fl)}</b></div>
       <small class="num mute">${t("sg_signal")} ${tkStr(cur.sigT)}</small>
-      ${cur.exitNext ? `<div class="alert">${t("sg_exitnow")}</div>` : ""}`;
+      ${cur.exitNext ? `<div class="alert">${t("sg_exitnow")}</div>` : guide(S, cur)}`;
     acts = btns(cur.R, cur.dir, cur.entry, cur.sl, cur.tp);
   } else if(cur && cur.status === "pending"){
     pill = `<span class="pill soon">${t("sg_new")}</span>`;
@@ -225,7 +251,57 @@ function card(S){
   }
   return `<div class="card gold scard"><div class="hd">${title}${pill}</div>${body}${acts}</div>`;
 }
+/* v65: kirish yo'riqnomasi — taymer, nusxalash, balans bo'yicha risk, "kirmang, agar" */
+const EWIN = 15 * 60000;                                 // signaldan keyin kirish oynasi
+const tkDay = ms => TKFULL.format(new Date(ms)).slice(0, 10);
+function myRisk(sym, R){
+  const bal = +(load("bal") || 0), rp = +(load("risk") || 1), v = VAL[sym], k = cent ? 100 : 1;
+  if(!(bal > 0) || !v || !(R > 0)) return null;
+  const step = (!cent && sym === "NAS100") ? 0.1 : 0.01;
+  let lot = Math.floor(bal * rp / 100 / (R * v) * k / step + 1e-9) * step; if(lot < step) lot = step;
+  const loss = lot / k * R * v; return {lot, loss, pct: loss / bal * 100, rp};
+}
+function todayStats(){
+  const d = tkDay(Date.now()), td = J.filter(e => tkDay(e.t) === d);
+  return {n: td.length, sl: td.filter(e => e.exit != null && rOf(e) <= -0.8).length};
+}
+function guide(S, cur){
+  const sym = S.sym, now = Date.now(), until = cur.sigT + EWIN, d = cur.dir, R = cur.R, last = S.last.c;
+  const run = (last - cur.entry) * d / R, toSl = (last - cur.sl) * d / R;
+  const nx = (NEWS || []).find(e => e.t > now - 5 * 60000), newsSoon = nx && nx.t - now < 30 * 60000;
+  const rk = myRisk(sym, R), ts = todayStats();
+  const cp = v => `<button type="button" class="cpy" data-copy="${px(sym, v).replace(/,/g, "")}">${t("g_copy")}</button>`;
+  const chk = [
+    [now < until, now < until ? t("g_c_time") : t("g_c_late")],
+    [run <= 0.5, t("g_c_run", {r: run.toFixed(2)})],
+    [toSl >= 0.5, t("g_c_sl")],
+    [!newsSoon, newsSoon ? t("g_c_news", {n: esc(nx.title), t: hhmm(nx.t)}) : t("g_c_nonews")],
+    rk ? [rk.pct <= 2, t("g_c_risk", {p: rk.pct.toFixed(1)})] : [null, t("g_c_nobal")],
+    [ts.sl < 2, t("g_c_day", {n: ts.n, s: ts.sl})]
+  ];
+  const bad = chk.some(c => c[0] === false);
+  return `<div class="guide">
+    <div class="gtop ${now < until && !bad ? "ok" : "no"}"><span class="ewin num" data-until="${until}">${hms((until - now) / 1000)}</span>
+      <b>${now >= until ? t("g_late") : bad ? t("g_care") : t("g_go")}</b></div>
+    <ol class="steps">
+      <li><span>${t("g_s1", {d: d === 1 ? "BUY" : "SELL"})}</span><b class="num">${px(sym, cur.entry)}</b>${cp(cur.entry)}</li>
+      <li><span>Stop Loss</span><b class="num sell">${px(sym, cur.sl)}</b>${cp(cur.sl)}</li>
+      ${cur.tp ? `<li><span>Take Profit</span><b class="num buy">${px(sym, cur.tp)}</b>${cp(cur.tp)}</li>` : `<li><span>Take Profit</span><small class="mute">${t("g_notp")}</small></li>`}
+      <li><span>${t("g_lot")}</span>${rk ? `<b class="num">${rk.lot.toFixed(2)}${cent ? " " + t("cent") : ""}</b><small class="mute">${t("g_loss", {l: fmt(rk.loss), p: rk.pct.toFixed(1)})}</small>` : `<a href="#lot" class="mute">${t("g_setbal")}</a>`}</li>
+    </ol>
+    <div class="chk">${chk.map(c => `<div class="${c[0] === false ? "sell" : c[0] ? "" : "mute"}">${c[0] === false ? "✕" : c[0] ? "✓" : "•"} ${c[1]}</div>`).join("")}</div>
+    <details class="dont"><summary>${t("g_dont_h")}</summary><ul>${L([t("g_d1"), t("g_d2"), t("g_d3"), t("g_d4")])}</ul></details>
+  </div>`;
+}
+function copyTxt(v, b){
+  const done = () => { const o = b.textContent; b.textContent = "✓"; setTimeout(() => b.textContent = o, 1200); };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, () => fb());
+  else fb();
+  function fb(){ const ta = document.createElement("textarea"); ta.value = v; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); done(); }catch(e){} ta.remove(); }
+}
 function wireCardButtons(root){
+  root.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => copyTxt(b.dataset.copy, b));
   root.querySelectorAll("[data-lot]").forEach(b => b.onclick = () => {
     const [sym, sl] = b.dataset.lot.split("|"); $("sym").value = sym; $("slp").value = sl; calc(); location.hash = "#lot"; });
   root.querySelectorAll("[data-took]").forEach(b => b.onclick = () => {
@@ -240,6 +316,9 @@ function renderSignals(){
   $("refresh").disabled = loading;
   if(!LIVE){ if(!loading && lastErr) $("cards").innerHTML = ""; return; }
   $("cards").innerHTML = LIVE.map(card).join(""); wireCardButtons($("cards"));
+  LIVE.forEach(S => { const c = S.trades[S.trades.length - 1];                       // v65: yangi signal bildirishnomasi
+    if(c && c.status === "open" && !c.exitNext && Date.now() - c.sigT < EWIN)
+      notifyOnce("s" + S.id + c.sigT, `${c.dir === 1 ? "BUY" : "SELL"} ${S.sym} · ${S.name}`, t("g_nt_sig", {e: px(S.sym, c.entry), s: px(S.sym, c.sl)})); });
   const from = Date.now() - 30 * 864e5;
   const closed = LIVE.flatMap(S => S.trades.filter(x => x.status === "closed" && x.sigT >= from).map(x => ({...x, S}))).sort((a, b) => b.sigT - a.sigT);
   const sumR = closed.reduce((a, x) => a + x.rr, 0), wins = closed.filter(x => x.rr > 0).length;
@@ -369,7 +448,7 @@ function renderJournal(){
 }
 /* v63: jurnal zaxirasi (JSON) */
 $("jexp").onclick = () => {
-  const blob = new Blob([JSON.stringify({app: "NPS AlgoMatrix", v: 64, at: Date.now(), journal: J}, null, 1)], {type: "application/json"});
+  const blob = new Blob([JSON.stringify({app: "NPS AlgoMatrix", v: 65, at: Date.now(), journal: J}, null, 1)], {type: "application/json"});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "nps_jurnal_zaxira.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 };
 $("jimp").onclick = () => $("jfile").click();
