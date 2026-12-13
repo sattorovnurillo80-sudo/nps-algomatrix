@@ -1,56 +1,32 @@
 [
  {
-  "title": "Federal Funds Rate",
+  "title": "Core PPI m/m",
   "country": "USD",
-  "date": "2026-12-09T14:00:00-05:00",
+  "date": "2026-12-15T08:30:00-05:00",
   "impact": "High"
  },
  {
-  "title": "FOMC Economic Projections",
+  "title": "PPI m/m",
   "country": "USD",
-  "date": "2026-12-09T14:00:00-05:00",
+  "date": "2026-12-15T08:30:00-05:00",
   "impact": "High"
  },
  {
-  "title": "FOMC Statement",
+  "title": "Core Retail Sales m/m",
   "country": "USD",
-  "date": "2026-12-09T14:00:00-05:00",
+  "date": "2026-12-16T08:30:00-05:00",
   "impact": "High"
  },
  {
-  "title": "FOMC Press Conference",
+  "title": "Retail Sales m/m",
   "country": "USD",
-  "date": "2026-12-09T14:30:00-05:00",
+  "date": "2026-12-16T08:30:00-05:00",
   "impact": "High"
  },
  {
-  "title": "Core CPI m/m",
+  "title": "Philly Fed Manufacturing Index",
   "country": "USD",
-  "date": "2026-12-10T08:30:00-05:00",
-  "impact": "High"
- },
- {
-  "title": "Core CPI y/y",
-  "country": "USD",
-  "date": "2026-12-10T08:30:00-05:00",
-  "impact": "High"
- },
- {
-  "title": "CPI m/m",
-  "country": "USD",
-  "date": "2026-12-10T08:30:00-05:00",
-  "impact": "High"
- },
- {
-  "title": "CPI y/y",
-  "country": "USD",
-  "date": "2026-12-10T08:30:00-05:00",
-  "impact": "High"
- },
- {
-  "title": "FOMC Member Waller Speaks",
-  "country": "USD",
-  "date": "2026-12-11T14:00:00-05:00",
+  "date": "2026-12-17T08:30:00-05:00",
   "impact": "Medium"
  }
 ]
